@@ -1,10 +1,14 @@
 {
-  "position": {
-    "side": "buy",
-    "entry": 59809.55,
-    "stop": 59510.502250000005,
-    "time": "2026-11-29 23:35"
-  },
-  "trades": [],
-  "last_candle": 1796012400
+  "position": null,
+  "trades": [
+    {
+      "side": "buy",
+      "entry": 59809.55,
+      "exit": 59510.502250000005,
+      "pnl": -299.05,
+      "why": "stop",
+      "time": "2026-11-30 15:55"
+    }
+  ],
+  "last_candle": 1796054100
 }
