@@ -14,6 +14,7 @@ async def main():
         user=user,
         password=password,
         grpc_server="mt5.mrpc.pro:443",
+        api_key=api_key,
     )
     print("Connecting to MetaRPC...")
     await account.connect_by_server_name(
