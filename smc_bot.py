@@ -1,0 +1,85 @@
+import requests
+
+SYMBOL = "BTCUSDT"
+INTERVAL = "5m"
+LIMIT = 200
+SWING = 3  # candles each side to define a swing high or low
+
+
+def get_candles():
+    url = "https://api.binance.com/api/v3/klines"
+    r = requests.get(
+        url,
+        params={"symbol": SYMBOL, "interval": INTERVAL, "limit": LIMIT},
+        timeout=20,
+    )
+    r.raise_for_status()
+    return [
+        {"t": k[0], "o": float(k[1]), "h": float(k[2]), "l": float(k[3]), "c": float(k[4])}
+        for k in r.json()
+    ]
+
+
+def find_fvgs(c):
+    """Three-candle fair value gaps. Returns list of (index, type, low, high)."""
+    gaps = []
+    for i in range(2, len(c)):
+        a, b, d = c[i - 2], c[i - 1], c[i]
+        if d["l"] > a["h"]:
+            gaps.append((i, "bull", a["h"], d["l"]))
+        elif d["h"] < a["l"]:
+            gaps.append((i, "bear", d["h"], a["l"]))
+    return gaps
+
+
+def find_swings(c):
+    highs, lows = [], []
+    for i in range(SWING, len(c) - SWING):
+        window = c[i - SWING : i + SWING + 1]
+        if c[i]["h"] == max(x["h"] for x in window):
+            highs.append((i, c[i]["h"]))
+        if c[i]["l"] == min(x["l"] for x in window):
+            lows.append((i, c[i]["l"]))
+    return highs, lows
+
+
+def find_bos(c, highs, lows):
+    """Break of structure on the latest closed candle."""
+    last = c[-2]
+    idx = len(c) - 2
+    prev_highs = [h for i, h in highs if i < idx - SWING]
+    prev_lows = [l for i, l in lows if i < idx - SWING]
+    if prev_highs and last["c"] > prev_highs[-1]:
+        return "bull", prev_highs[-1]
+    if prev_lows and last["c"] < prev_lows[-1]:
+        return "bear", prev_lows[-1]
+    return None, None
+
+
+def main():
+    c = get_candles()
+    gaps = find_fvgs(c)
+    highs, lows = find_swings(c)
+    bos, level = find_bos(c, highs, lows)
+
+    price = c[-2]["c"]
+    print("Last closed price:", price)
+    print("Fair value gaps found:", len(gaps))
+    print("Break of structure:", bos, level)
+
+    if bos == "bull":
+        recent = [g for g in gaps if g[1] == "bull" and g[0] >= len(c) - 30]
+        if recent:
+            g = recent[-1]
+            print(f"SIGNAL: BUY near {g[2]:.2f}-{g[3]:.2f}, stop below {g[2]:.2f}")
+            return
+    if bos == "bear":
+        recent = [g for g in gaps if g[1] == "bear" and g[0] >= len(c) - 30]
+        if recent:
+            g = recent[-1]
+            print(f"SIGNAL: SELL near {g[2]:.2f}-{g[3]:.2f}, stop above {g[3]:.2f}")
+            return
+    print("No signal right now")
+
+
+main()
