@@ -1,22 +1,23 @@
 import requests
 
-SYMBOL = "BTCUSDT"
-INTERVAL = "5m"
-LIMIT = 200
+PAIR = "XBTUSD"
+INTERVAL = 5  # minutes
 SWING = 3  # candles each side to define a swing high or low
 
 
 def get_candles():
-    url = "https://api.binance.com/api/v3/klines"
-    r = requests.get(
-        url,
-        params={"symbol": SYMBOL, "interval": INTERVAL, "limit": LIMIT},
-        timeout=20,
-    )
+    url = "https://api.kraken.com/0/public/OHLC"
+    r = requests.get(url, params={"pair": PAIR, "interval": INTERVAL}, timeout=20)
     r.raise_for_status()
+    data = r.json()
+    if data.get("error"):
+        raise RuntimeError(str(data["error"]))
+    result = data["result"]
+    key = [k for k in result.keys() if k != "last"][0]
+    rows = result[key][-200:]
     return [
         {"t": k[0], "o": float(k[1]), "h": float(k[2]), "l": float(k[3]), "c": float(k[4])}
-        for k in r.json()
+        for k in rows
     ]
 
 
