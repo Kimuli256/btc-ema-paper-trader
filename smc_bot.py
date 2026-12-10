@@ -1,9 +1,12 @@
+import json
 import os
 import requests
 
 PAIR = "XBTUSD"
 INTERVAL = 5  # minutes
 SWING = 3  # candles each side to define a swing high or low
+RR = 2.0  # profit target = 2 x the risk
+LOG_FILE = "trades.json"
 
 TG_TOKEN = os.environ.get("TELEGRAM_TOKEN")
 TG_CHAT = os.environ.get("TELEGRAM_CHAT_ID")
@@ -41,7 +44,6 @@ def get_candles():
 
 
 def find_fvgs(c):
-    """Three-candle fair value gaps. Returns list of (index, type, low, high)."""
     gaps = []
     for i in range(2, len(c)):
         a, b, d = c[i - 2], c[i - 1], c[i]
@@ -64,7 +66,6 @@ def find_swings(c):
 
 
 def find_bos(c, highs, lows):
-    """Break of structure on the latest closed candle."""
     last = c[-2]
     idx = len(c) - 2
     prev_highs = [h for i, h in highs if i < idx - SWING]
@@ -76,8 +77,55 @@ def find_bos(c, highs, lows):
     return None, None
 
 
+def load_log():
+    try:
+        with open(LOG_FILE) as f:
+            return json.load(f)
+    except Exception:
+        return []
+
+
+def save_log(trades):
+    with open(LOG_FILE, "w") as f:
+        json.dump(trades, f, indent=2)
+
+
+def update_open_trades(trades, c):
+    """Check open trades against candles that formed after entry."""
+    for t in trades:
+        if t["status"] != "open":
+            continue
+        for k in c:
+            if k["t"] <= t["entry_time"]:
+                continue
+            if t["side"] == "BUY":
+                hit_stop = k["l"] <= t["stop"]
+                hit_target = k["h"] >= t["target"]
+            else:
+                hit_stop = k["h"] >= t["stop"]
+                hit_target = k["l"] <= t["target"]
+            if hit_stop or hit_target:
+                # if both in one candle, assume the worst: stop first
+                t["status"] = "loss" if hit_stop else "win"
+                t["close_time"] = k["t"]
+                send_telegram(
+                    f"Paper trade closed: {t['side']} BTC from {t['entry']:.2f} -> {t['status'].upper()}"
+                )
+                break
+
+
+def summary(trades):
+    wins = sum(1 for t in trades if t["status"] == "win")
+    losses = sum(1 for t in trades if t["status"] == "loss")
+    open_n = sum(1 for t in trades if t["status"] == "open")
+    print(f"Trades: {wins} wins, {losses} losses, {open_n} open")
+
+
 def main():
     c = get_candles()
+    trades = load_log()
+    update_open_trades(trades, c)
+
     gaps = find_fvgs(c)
     highs, lows = find_swings(c)
     bos, level = find_bos(c, highs, lows)
@@ -87,26 +135,50 @@ def main():
     print("Fair value gaps found:", len(gaps))
     print("Break of structure:", bos, level)
 
-    if bos == "bull":
-        recent = [g for g in gaps if g[1] == "bull" and g[0] >= len(c) - 30]
+    has_open = any(t["status"] == "open" for t in trades)
+    last_time = c[-2]["t"]
+    already = any(t["entry_time"] == last_time for t in trades)
+
+    if bos and not has_open and not already:
+        want = "bull" if bos == "bull" else "bear"
+        recent = [g for g in gaps if g[1] == want and g[0] >= len(c) - 30]
         if recent:
             g = recent[-1]
-            msg = f"SIGNAL: BUY BTC near {g[2]:.2f}-{g[3]:.2f}, stop below {g[2]:.2f} (price {price})"
-            print(msg)
-            send_telegram(msg)
-            return
-    if bos == "bear":
-        recent = [g for g in gaps if g[1] == "bear" and g[0] >= len(c) - 30]
-        if recent:
-            g = recent[-1]
-            msg = f"SIGNAL: SELL BTC near {g[2]:.2f}-{g[3]:.2f}, stop above {g[3]:.2f} (price {price})"
-            print(msg)
-            send_telegram(msg)
-            return
-    print("No signal right now")
+            entry = price
+            if bos == "bull":
+                stop = g[2]
+                risk = entry - stop
+                target = entry + RR * risk
+                side = "BUY"
+            else:
+                stop = g[3]
+                risk = stop - entry
+                target = entry - RR * risk
+                side = "SELL"
+            if risk > 0:
+                trade = {
+                    "side": side,
+                    "entry": entry,
+                    "stop": stop,
+                    "target": target,
+                    "entry_time": last_time,
+                    "status": "open",
+                }
+                trades.append(trade)
+                msg = (
+                    f"PAPER {side} BTC at {entry:.2f}, stop {stop:.2f}, target {target:.2f}"
+                )
+                print(msg)
+                send_telegram(msg)
+            else:
+                print("Signal skipped: invalid risk")
+        else:
+            print("Break of structure but no recent gap")
+    else:
+        print("No new signal")
 
+    save_log(trades)
+    summary(trades)
 
-if os.environ.get("TELEGRAM_TEST") == "1":
-    send_telegram("Test alert from your SMC bot. Telegram is connected.")
 
 main()
