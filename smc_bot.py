@@ -1,8 +1,27 @@
+import os
 import requests
 
 PAIR = "XBTUSD"
 INTERVAL = 5  # minutes
 SWING = 3  # candles each side to define a swing high or low
+
+TG_TOKEN = os.environ.get("TELEGRAM_TOKEN")
+TG_CHAT = os.environ.get("TELEGRAM_CHAT_ID")
+
+
+def send_telegram(text):
+    if not TG_TOKEN or not TG_CHAT:
+        print("Telegram secrets missing, skipping alert")
+        return
+    try:
+        r = requests.post(
+            f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage",
+            data={"chat_id": TG_CHAT, "text": text},
+            timeout=20,
+        )
+        print("Telegram status:", r.status_code)
+    except Exception as e:
+        print("Telegram failed:", type(e).__name__)
 
 
 def get_candles():
@@ -72,15 +91,22 @@ def main():
         recent = [g for g in gaps if g[1] == "bull" and g[0] >= len(c) - 30]
         if recent:
             g = recent[-1]
-            print(f"SIGNAL: BUY near {g[2]:.2f}-{g[3]:.2f}, stop below {g[2]:.2f}")
+            msg = f"SIGNAL: BUY BTC near {g[2]:.2f}-{g[3]:.2f}, stop below {g[2]:.2f} (price {price})"
+            print(msg)
+            send_telegram(msg)
             return
     if bos == "bear":
         recent = [g for g in gaps if g[1] == "bear" and g[0] >= len(c) - 30]
         if recent:
             g = recent[-1]
-            print(f"SIGNAL: SELL near {g[2]:.2f}-{g[3]:.2f}, stop above {g[3]:.2f}")
+            msg = f"SIGNAL: SELL BTC near {g[2]:.2f}-{g[3]:.2f}, stop above {g[3]:.2f} (price {price})"
+            print(msg)
+            send_telegram(msg)
             return
     print("No signal right now")
 
+
+if os.environ.get("TELEGRAM_TEST") == "1":
+    send_telegram("Test alert from your SMC bot. Telegram is connected.")
 
 main()
