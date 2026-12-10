@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "side": "SELL",
+    "entry": 47603.0,
+    "stop": 47665.5,
+    "target": 47478.0,
+    "entry_time": 1796892900,
+    "status": "open"
+  }
+]
