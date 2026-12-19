@@ -59,6 +59,7 @@
     "stop": 47140.2,
     "target": 46547.7,
     "entry_time": 1797700500,
-    "status": "open"
+    "status": "win",
+    "close_time": 1797701400
   }
 ]
