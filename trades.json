@@ -97,5 +97,13 @@
     "entry_time": 1797890700,
     "status": "win",
     "close_time": 1797892500
+  },
+  {
+    "side": "SELL",
+    "entry": 44985.0,
+    "stop": 45086.6,
+    "target": 44781.8,
+    "entry_time": 1797960600,
+    "status": "open"
   }
 ]
