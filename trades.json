@@ -104,6 +104,15 @@
     "stop": 45086.6,
     "target": 44781.8,
     "entry_time": 1797960600,
+    "status": "loss",
+    "close_time": 1797961500
+  },
+  {
+    "side": "BUY",
+    "entry": 49235.2,
+    "stop": 48919.0,
+    "target": 49867.59999999999,
+    "entry_time": 1797978000,
     "status": "open"
   }
 ]
