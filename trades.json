@@ -176,6 +176,15 @@
     "stop": 48588.1,
     "target": 48407.20000000001,
     "entry_time": 1798539600,
+    "status": "win",
+    "close_time": 1798540500
+  },
+  {
+    "side": "SELL",
+    "entry": 48004.0,
+    "stop": 48140.0,
+    "target": 47732.0,
+    "entry_time": 1798567500,
     "status": "open"
   }
 ]
